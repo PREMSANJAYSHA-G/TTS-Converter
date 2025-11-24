@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium TTS Generator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="container">
+    <h1>Premium TTS MP3 Generator</h1>
+
+    <textarea id="textInput" placeholder="Enter your text here..."></textarea>
+
+    <div class="controls">
+        <label>Language:</label>
+        <select id="langSelect">
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+        </select>
+
+        <label>Voice/Character Style:</label>
+        <select id="voiceStyleSelect">
+            <option value="normal">Normal</option>
+            <option value="deep">Deep Male</option>
+            <option value="child">Child</option>
+            <option value="angry">Angry</option>
+            <option value="calm">Calm</option>
+            <option value="sad">Sad</option>
+        </select>
+
+        <div class="buttons">
+            <button id="playBtn" onclick="playSpeech()">Play</button>
+            <button id="stopBtn" onclick="stopSpeech()">Stop</button>
+            <button id="downloadBtn" onclick="generateMP3()">Download MP3</button>
+        </div>
+
+        <div id="loading" style="display:none; margin-top:10px; color:#facc15; font-weight:bold;">
+            Generating speech... Please wait.
+        </div>
+
+        <audio id="audioPlayer" controls style="width:100%; margin-top:10px;"></audio>
+        <a id="downloadLink" style="display:none;"></a>
+    </div>
+</div>
+
+<script>
+let audioPlayer = document.getElementById('audioPlayer');
+let currentBlobURL = null;
+const loading = document.getElementById('loading');
+const playBtn = document.getElementById('playBtn');
+const downloadBtn = document.getElementById('downloadBtn');
+
+function stopSpeech(){
+    audioPlayer.pause();
+    audioPlayer.currentTime = 0;
+}
+
+async function playSpeech(){
+    const text = document.getElementById('textInput').value.trim();
+    const lang = document.getElementById('langSelect').value;
+    const voice_style = document.getElementById('voiceStyleSelect').value;
+
+    if(!text){ alert("Enter text"); return; }
+
+    // Show loading BEFORE sending request
+    loading.style.display = 'block';
+    playBtn.disabled = true;
+    downloadBtn.disabled = true;
+
+    // Small delay to ensure loading text renders
+    await new Promise(resolve => setTimeout(resolve, 50));
+
+    try {
+        const response = await fetch('/generate', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({text, lang, voice_style})
+        });
+
+        if(!response.ok) {
+            const err = await response.json();
+            throw new Error(err.error || "Error generating MP3");
+        }
+
+        const blob = await response.blob();
+        if(currentBlobURL) URL.revokeObjectURL(currentBlobURL);
+        currentBlobURL = URL.createObjectURL(blob);
+
+        audioPlayer.src = currentBlobURL;
+        audioPlayer.play();
+        downloadBtn.disabled = false;
+
+    } catch(err){
+        alert(err.message || err);
+    } finally {
+        loading.style.display = 'none';
+        playBtn.disabled = false;
+    }
+}
+
+function generateMP3(){
+    if(!currentBlobURL){ alert("Generate speech first"); return; }
+    const link = document.getElementById('downloadLink');
+    link.href = currentBlobURL;
+    link.download = "tts_output.mp3";
+    link.style.display = "block";
+    link.innerText = "Download MP3";
+}
+</script>
+</body>
+</html>
